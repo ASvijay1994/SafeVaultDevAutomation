@@ -6,7 +6,7 @@ import page_objects.DocumentPage;
 import page_objects.LoginPage;
 import test_base.BaseClass;
 
-public class SearchNonExistingDocumentTest extends BaseClass {
+public class TC08_Search_NonExisting_DocumentTest extends BaseClass {
 
     @Test
     public void searchNonExistingDocumentTest() {

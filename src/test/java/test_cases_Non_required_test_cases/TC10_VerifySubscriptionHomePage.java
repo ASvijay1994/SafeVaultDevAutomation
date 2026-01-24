@@ -1,4 +1,4 @@
-package test_cases;
+package test_cases_Non_required_test_cases;
 
 import org.testng.Assert;
 import org.testng.annotations.Test;

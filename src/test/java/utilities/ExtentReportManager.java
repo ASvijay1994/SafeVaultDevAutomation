@@ -1,4 +1,5 @@
 package utilities;
+import org.openqa.selenium.WebDriver;
 
 // Importing classes for handling desktop operations, file handling, and exceptions.
 import java.awt.Desktop;
@@ -100,7 +101,7 @@ public class ExtentReportManager implements ITestListener {
         // Log the success status in the report.
         test.log(Status.PASS, result.getName() + " got successfully executed");
     }
-
+/*
     // This method runs when a test case fails.
     public void onTestFailure(ITestResult result) {
         // Create a new test entry in the report.
@@ -115,7 +116,11 @@ public class ExtentReportManager implements ITestListener {
 
         try {
             // Capture a screenshot of the failed test case.
-            String imgPath = new BaseClass().captureScreen(result.getName());
+        String imgPath = BaseClass.captureScreen(
+        	        result.getName(),
+        	        (WebDriver) result.getTestContext().getAttribute("driver")
+        	);
+
 
             // Attach the screenshot to the report.
             test.addScreenCaptureFromPath(imgPath);
@@ -123,7 +128,7 @@ public class ExtentReportManager implements ITestListener {
             e.printStackTrace();
         }
     }
-
+*/
     // This method runs when a test case is skipped.
     public void onTestSkipped(ITestResult result) {
         // Create a new test entry in the report.

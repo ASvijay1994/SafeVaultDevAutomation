@@ -33,11 +33,15 @@ public class BaseClass {
 	public void setup(@Optional("default_os") String os, @Optional("chrome") String br) throws IOException
 	{
 		//Loading config.properties
-		FileReader file = new FileReader("D:\\WorkSpace\\practice_open_cart_v2\\config.properties");
+		// Loading config.properties
+		FileReader file = new FileReader(
+		        System.getProperty("user.dir")
+		        + "/src/test/resources/config.properties"
+		);
 
-		p=new Properties();
+		p = new Properties();
 		p.load(file);
-		
+
 		logger=LogManager.getLogger(this.getClass());//log4j2
 		
 		switch(br.toLowerCase())

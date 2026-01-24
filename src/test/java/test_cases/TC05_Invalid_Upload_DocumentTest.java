@@ -7,7 +7,7 @@ import page_objects.LoginPage;
 import page_objects.UploadDocumentPage;
 import test_base.BaseClass;
 
-public class InvalidUploadDocumentTest extends BaseClass {
+public class TC05_Invalid_Upload_DocumentTest extends BaseClass {
 
     @Test
     public void uploadPdfDocumentTest() {

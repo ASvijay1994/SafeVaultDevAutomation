@@ -1,4 +1,4 @@
-package test_cases;
+package test_cases_Non_required_test_cases;
 
 import org.testng.annotations.Test;
 
@@ -6,10 +6,10 @@ import page_objects.DocumentPage;
 import page_objects.LoginPage;
 import test_base.BaseClass;
 
-public class SearchDocumentTest extends BaseClass {
+public class ShareDocumentTest extends BaseClass {
 
     @Test
-    public void searchDocumentWithValidKeyword() {
+    public void shareDocumentWithFamilyMember() {
 
     	LoginPage loginPage = new LoginPage(driver);
     	loginPage.enterEmail(p.getProperty("email"));
@@ -22,12 +22,10 @@ public class SearchDocumentTest extends BaseClass {
     	loginPage.clickBtnVerify();
     	
     	
+    	
         DocumentPage documentPage = new DocumentPage(driver);
 
-        // 🔍 Search with valid keyword
-        documentPage.searchDocument("Payslip");
-
-        // ✅ Verify result
-        documentPage.verifyDocumentPresent("Payslip_Dec_2023.pdf");
+        // 👨‍👩‍👧 Share document
+        documentPage.shareDocumentWithFamilyMember();
     }
 }

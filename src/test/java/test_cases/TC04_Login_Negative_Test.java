@@ -5,7 +5,7 @@ import org.testng.annotations.Test;
 import page_objects.LoginPage;
 import test_base.BaseClass;
 
-public class LoginNegativeTest  extends BaseClass{
+public class TC04_Login_Negative_Test  extends BaseClass{
 	
 	 @Test
 	    public void loginWithIncorrectPassword() {

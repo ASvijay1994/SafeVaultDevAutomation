@@ -6,11 +6,10 @@ import page_objects.DocumentPage;
 import page_objects.LoginPage;
 import test_base.BaseClass;
 
-public class ClearSearchInputTest extends BaseClass{
-	
+public class TC07Search_Document_With_PartialKeyword extends BaseClass{
 	
 	@Test
-	public void clearSearchInputTest() {
+	public void searchDocumentWithPartialKeyword() {
 
 	    LoginPage loginPage = new LoginPage(driver);
 	    loginPage.enterEmail(p.getProperty("email"));
@@ -23,15 +22,11 @@ public class ClearSearchInputTest extends BaseClass{
 
 	    DocumentPage documentPage = new DocumentPage(driver);
 
-	    // 🔍 Search first
-	    documentPage.searchDocument("Payslip");
+	    // 🔍 Partial keyword search
+	    documentPage.searchDocument("Pay");
 
-	    // ❌ Clear search
-	    documentPage.clearSearchInput();
-
-	    // ✅ Validations
-	    documentPage.verifySearchInputCleared();
-	    documentPage.verifyDocumentListVisibleAfterClear();
+	    // ✅ Validation
+	    documentPage.verifyDocumentPresent("Payslip_Dec_2023.pdf");
 	}
 
 

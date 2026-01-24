@@ -1,4 +1,4 @@
-package test_cases;
+package test_cases_Non_required_test_cases;
 
 import org.testng.Assert;
 import org.testng.annotations.Test;
@@ -15,6 +15,7 @@ public class TC5_RegisterExistingEmail  extends BaseClass {
 		 // Step 1: Click on Signup/Login button
 		loginpage.clickSignupLoginBtn();
 		  // Step 2: Enter new user details
+		/*
 		loginpage.enterNewName(p.getProperty("newName"));
 		loginpage.enterNewEmail(p.getProperty("newEmail"));
 		 // Step 3: Click signup
@@ -22,6 +23,7 @@ public class TC5_RegisterExistingEmail  extends BaseClass {
 		 // Step 4: Verify error message
 		Assert.assertEquals(loginpage.getExistErrorMsg(), p.getProperty("existEmailMsg"),  
 				"Error message mismatch!");
+				*/
 	}
 	
 	

@@ -1,4 +1,4 @@
-package test_cases;
+package test_cases_Non_required_test_cases;
 
 import org.testng.Assert;
 import org.testng.annotations.Test;
@@ -16,8 +16,8 @@ public class TC3_InValidLoginTest  extends BaseClass{
 		loginPage.clickSignupLoginBtn();
 		loginPage.enterEmail(email);
 		loginPage.enterPassword(password);
-		loginPage.clickLoginButton();
-		Assert.assertEquals(loginPage.getErrorMsg(),p.getProperty("expectedErrorMsg"),
+		loginPage.clickSignupLoginBtn();
+		Assert.assertEquals(loginPage.getErrorMessage(),p.getProperty("expectedErrorMsg"),
 				"Error message mismatch");
 
 		

@@ -1,6 +1,10 @@
 package page_objects;
 
 import org.openqa.selenium.WebDriver;
+import org.openqa.selenium.WebDriver;
+import org.openqa.selenium.WebElement;
+import org.openqa.selenium.support.FindBy;
+import org.openqa.selenium.support.PageFactory;
 import org.openqa.selenium.WebElement;
 import org.openqa.selenium.support.FindBy;
 
@@ -44,8 +48,17 @@ public class LoginPage  extends BasePage {
 	 private WebElement fileErrorMessage;
 	
 	
-	
+	//iswebelement login 
+	 @FindBy(xpath = "//span[@class='username']")
+	 private WebElement loggedInUsername;
 
+     //SignUp BTN
+	 @FindBy(id = "signupBtn")
+	 private WebElement signUpBtn;
+
+	 
+	 
+	 
 	
 	
 	
@@ -101,9 +114,29 @@ public class LoginPage  extends BasePage {
     
     
     
+    public boolean isUserLoggedIn(String expectedUsername) {
+        try {
+            return loggedInUsername.getText().equalsIgnoreCase(expectedUsername);
+        } catch (Exception e) {
+            return false;
+        }
+        
+        
+        
+        
+    }
+
+	
+    public boolean isSignUpBtnDisplay() {
+        try {
+            return signUpBtn.isDisplayed();
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     
-	
-	
+    
 	
 	
 
