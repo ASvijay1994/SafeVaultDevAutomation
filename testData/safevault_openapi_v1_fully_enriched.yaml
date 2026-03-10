@@ -1,0 +1,3476 @@
+openapi: 3.0.3
+info:
+  title: SafeVault Provider Workspace API (CPA + Client)
+  version: 1.0.0
+  description: 'Canonical REST API for SafeVault Provider Workspace (CPA portal) and Client portal. Base path: /api/v1. WebSocket:
+    /ws/connect.'
+servers:
+- url: /
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    ApiSuccess:
+      type: object
+      required:
+      - success
+      - data
+      properties:
+        success:
+          type: boolean
+          enum:
+          - true
+        data: {}
+        meta:
+          type: object
+          additionalProperties: true
+    ApiError:
+      type: object
+      required:
+      - success
+      - error
+      properties:
+        success:
+          type: boolean
+          enum:
+          - false
+        error:
+          type: object
+          required:
+          - code
+          - message
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            details:
+              type: object
+              additionalProperties: true
+    CreateEngagementRequest:
+      type: object
+      required:
+      - clientName
+      - clientEmail
+      - taxYear
+      properties:
+        clientName:
+          type: string
+        clientEmail:
+          type: string
+          format: email
+        clientPhone:
+          type: string
+          nullable: true
+        taxYear:
+          type: integer
+        filingStatus:
+          type: string
+          nullable: true
+        sendInvite:
+          type: boolean
+          default: false
+    CreateEngagementResponse:
+      type: object
+      properties:
+        engagementId:
+          type: string
+          format: uuid
+        status:
+          $ref: '#/components/schemas/EngagementStatus'
+    TaskCreateRequest:
+      type: object
+      required:
+      - title
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+          nullable: true
+        dueDate:
+          type: string
+          format: date
+          nullable: true
+        requiresUpload:
+          type: boolean
+          default: false
+    TaskResponse:
+      type: object
+      properties:
+        taskId:
+          type: string
+          format: uuid
+        status:
+          $ref: '#/components/schemas/TaskStatus'
+    DocumentUploadInitRequest:
+      type: object
+      required:
+      - engagementId
+      - filename
+      - mimeType
+      - sizeBytes
+      properties:
+        engagementId:
+          $ref: '#/components/schemas/Uuid'
+        filename:
+          type: string
+        mimeType:
+          type: string
+        sizeBytes:
+          type: integer
+          minimum: 1
+        docType:
+          type: string
+          nullable: true
+        category:
+          type: string
+          nullable: true
+        profileId:
+          $ref: '#/components/schemas/Uuid'
+          nullable: true
+        source:
+          type: string
+          enum:
+          - WEB_FILE_PICKER
+          - WEB_CAMERA
+          nullable: true
+    MessageSendRequest:
+      type: object
+      required:
+      - body
+      properties:
+        body:
+          type: string
+          maxLength: 5000
+        referencedDocumentId:
+          type: string
+          format: uuid
+          nullable: true
+        referencedTaskId:
+          type: string
+          format: uuid
+          nullable: true
+    Uuid:
+      type: string
+      format: uuid
+    NotificationType:
+      type: string
+      enum:
+      - ENGAGEMENT_INVITE
+      - DOCUMENT_UPLOADED
+      - DOCUMENT_SHARED
+      - TASK_ASSIGNED
+      - TASK_COMPLETED
+      - MESSAGE_RECEIVED
+      - ENGAGEMENT_STATUS_CHANGED
+      - OCR_STATUS_CHANGED
+    Notification:
+      type: object
+      required:
+      - id
+      - type
+      - title
+      - body
+      - read
+      - createdAt
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        type:
+          $ref: '#/components/schemas/NotificationType'
+        title:
+          type: string
+        body:
+          type: string
+        read:
+          type: boolean
+        engagementId:
+          $ref: '#/components/schemas/Uuid'
+          nullable: true
+        documentId:
+          $ref: '#/components/schemas/Uuid'
+          nullable: true
+        taskId:
+          $ref: '#/components/schemas/Uuid'
+          nullable: true
+        messageId:
+          $ref: '#/components/schemas/Uuid'
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+    DocumentUploadInitResponse:
+      type: object
+      required:
+      - documentId
+      - uploadUrl
+      - headers
+      - expiresAt
+      properties:
+        documentId:
+          $ref: '#/components/schemas/Uuid'
+        uploadUrl:
+          type: string
+          description: Single-use pre-signed PUT URL to object storage
+        headers:
+          type: object
+          additionalProperties:
+            type: string
+          description: Headers client must include in PUT (e.g. Content-Type)
+        expiresAt:
+          type: string
+          format: date-time
+    DocumentUploadCompleteRequest:
+      type: object
+      properties:
+        checksum:
+          type: string
+          nullable: true
+          description: Optional checksum (e.g. SHA256 base64) for integrity validation
+        etag:
+          type: string
+          nullable: true
+          description: Optional ETag returned by object store
+    DocumentUploadCompleteResponse:
+      type: object
+      required:
+      - documentId
+      - status
+      properties:
+        documentId:
+          $ref: '#/components/schemas/Uuid'
+        status:
+          type: string
+          enum:
+          - PROCESSING
+    OcrJobStatus:
+      type: string
+      enum:
+      - QUEUED
+      - RUNNING
+      - DONE
+      - FAILED
+    DocumentProcessingStatusResponse:
+      type: object
+      required:
+      - documentId
+      - documentStatus
+      - ocrStatus
+      properties:
+        documentId:
+          $ref: '#/components/schemas/Uuid'
+        documentStatus:
+          type: string
+          enum:
+          - UPLOADED
+          - PROCESSING
+          - READY
+          - FAILED
+        ocrStatus:
+          $ref: '#/components/schemas/OcrJobStatus'
+        confidence:
+          type: number
+          nullable: true
+        classification:
+          type: string
+          nullable: true
+        warnings:
+          type: array
+          items:
+            type: string
+          nullable: true
+    OcrResultResponse:
+      type: object
+      required:
+      - documentId
+      - rawText
+      - extractedFields
+      properties:
+        documentId:
+          $ref: '#/components/schemas/Uuid'
+        rawText:
+          type: string
+        extractedFields:
+          type: object
+          additionalProperties: true
+        classification:
+          type: string
+          nullable: true
+        warnings:
+          type: array
+          items:
+            type: string
+          nullable: true
+        pageCount:
+          type: integer
+          nullable: true
+        language:
+          type: string
+          nullable: true
+        confidence:
+          type: number
+          nullable: true
+    NotificationsListResponse:
+      type: object
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Notification'
+        nextCursor:
+          type: string
+          nullable: true
+    MarkNotificationReadResponse:
+      type: object
+      required:
+      - notificationId
+      - read
+      properties:
+        notificationId:
+          $ref: '#/components/schemas/Uuid'
+        read:
+          type: boolean
+          enum:
+          - true
+    ErrorCode:
+      type: string
+      enum:
+      - AUTH_EXPIRED
+      - AUTH_INVALID
+      - INVALID_OTP
+      - MAGIC_LINK_EXPIRED
+      - FORBIDDEN
+      - ENGAGEMENT_NOT_FOUND
+      - DOCUMENT_NOT_FOUND
+      - DOCUMENT_NOT_SHARED
+      - UPLOAD_TOO_LARGE
+      - INVALID_FILE_TYPE
+      - UPLOAD_URL_EXPIRED
+      - OCR_FAILED
+      - RATE_LIMITED
+      - VALIDATION_ERROR
+security:
+- bearerAuth: []
+tags:
+- name: Analytics
+- name: Audit
+- name: Auth
+- name: CPA Engagements
+- name: Client Engagements
+- name: Documents
+- name: Messaging
+- name: Misc
+- name: Notifications
+- name: WebSocket
+paths:
+  /api/v1/cpa/engagements:
+    delete:
+      tags:
+      - CPA Engagements
+      summary: DELETE /api/v1/cpa/engagements
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+    get:
+      tags:
+      - CPA Engagements
+      summary: GET /api/v1/cpa/engagements
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+    post:
+      tags:
+      - CPA Engagements
+      summary: POST /api/v1/cpa/engagements
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateEngagementResponse'
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateEngagementRequest'
+  /api/v1/cpa/engagements/{engagementId}:
+    delete:
+      tags:
+      - CPA Engagements
+      summary: DELETE /api/v1/cpa/engagements/{engagementId}
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      parameters:
+      - name: engagementId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags:
+      - CPA Engagements
+      summary: GET /api/v1/cpa/engagements/{engagementId}
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      parameters:
+      - name: engagementId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      tags:
+      - CPA Engagements
+      summary: PUT /api/v1/cpa/engagements/{engagementId}
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      parameters:
+      - name: engagementId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/cpa/engagements/{engagementId}/profiles/{profileId}:
+    delete:
+      tags:
+      - CPA Engagements
+      summary: DELETE /api/v1/cpa/engagements/{engagementId}/profiles/{profileId}
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      parameters:
+      - name: engagementId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: profileId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      tags:
+      - CPA Engagements
+      summary: PUT /api/v1/cpa/engagements/{engagementId}/profiles/{profileId}
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      parameters:
+      - name: engagementId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: profileId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/cpa/engagements/{engagementId}/questionnaire/custom-questions/{questionId}:
+    delete:
+      tags:
+      - CPA Engagements
+      summary: DELETE /api/v1/cpa/engagements/{engagementId}/questionnaire/custom-questions/{questionId}
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      parameters:
+      - name: engagementId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: questionId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      tags:
+      - CPA Engagements
+      summary: PUT /api/v1/cpa/engagements/{engagementId}/questionnaire/custom-questions/{questionId}
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      parameters:
+      - name: engagementId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: questionId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/cpa/engagements/{engagementId}/tasks/{taskId}:
+    delete:
+      tags:
+      - CPA Engagements
+      summary: DELETE /api/v1/cpa/engagements/{engagementId}/tasks/{taskId}
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      parameters:
+      - name: engagementId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags:
+      - CPA Engagements
+      summary: GET /api/v1/cpa/engagements/{engagementId}/tasks/{taskId}
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      parameters:
+      - name: engagementId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      tags:
+      - CPA Engagements
+      summary: PUT /api/v1/cpa/engagements/{engagementId}/tasks/{taskId}
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      parameters:
+      - name: engagementId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/cpa/engagements/{id}/tasks:
+    delete:
+      tags:
+      - CPA Engagements
+      summary: DELETE /api/v1/cpa/engagements/{id}/tasks
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/cpa/sessions/{sessionId}:
+    delete:
+      tags:
+      - Misc
+      summary: DELETE /api/v1/cpa/sessions/{sessionId}
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      parameters:
+      - name: sessionId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/user/documents/{documentId}:
+    delete:
+      tags:
+      - Documents
+      summary: DELETE /api/v1/user/documents/{documentId}
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      parameters:
+      - name: documentId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags:
+      - Documents
+      summary: GET /api/v1/user/documents/{documentId}
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      parameters:
+      - name: documentId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/auth/client/magic-link/verify:
+    get:
+      tags:
+      - Auth
+      summary: GET /api/v1/auth/client/magic-link/verify
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+    post:
+      tags:
+      - Auth
+      summary: POST /api/v1/auth/client/magic-link/verify
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/client/engagements/{engagementId}/documents:
+    get:
+      tags:
+      - Client Engagements
+      summary: GET /api/v1/client/engagements/{engagementId}/documents
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      parameters:
+      - name: engagementId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/client/engagements/{engagementId}/notifications/preferences:
+    get:
+      tags:
+      - Client Engagements
+      summary: GET /api/v1/client/engagements/{engagementId}/notifications/preferences
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      parameters:
+      - name: engagementId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/client/engagements/{engagementId}/questionnaire:
+    get:
+      tags:
+      - Client Engagements
+      summary: GET /api/v1/client/engagements/{engagementId}/questionnaire
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      parameters:
+      - name: engagementId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/client/engagements/{engagementId}/shared-documents:
+    get:
+      tags:
+      - Client Engagements
+      summary: GET /api/v1/client/engagements/{engagementId}/shared-documents
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      parameters:
+      - name: engagementId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/client/engagements/{engagementId}/shared-documents/{shareId}/download:
+    get:
+      tags:
+      - Client Engagements
+      summary: GET /api/v1/client/engagements/{engagementId}/shared-documents/{shareId}/download
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      parameters:
+      - name: engagementId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: shareId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/client/engagements/{engagementId}/tasks:
+    get:
+      tags:
+      - Client Engagements
+      summary: GET /api/v1/client/engagements/{engagementId}/tasks
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      parameters:
+      - name: engagementId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/cpa/analytics/client-responsiveness:
+    get:
+      tags:
+      - Analytics
+      summary: GET /api/v1/cpa/analytics/client-responsiveness
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+  /api/v1/cpa/analytics/dashboard:
+    get:
+      tags:
+      - Analytics
+      summary: GET /api/v1/cpa/analytics/dashboard
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+  /api/v1/cpa/analytics/document-types:
+    get:
+      tags:
+      - Documents
+      summary: GET /api/v1/cpa/analytics/document-types
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+  /api/v1/cpa/analytics/engagement-progress:
+    get:
+      tags:
+      - Analytics
+      summary: GET /api/v1/cpa/analytics/engagement-progress
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+  /api/v1/cpa/audit-logs:
+    get:
+      tags:
+      - Audit
+      summary: GET /api/v1/cpa/audit-logs
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+  /api/v1/cpa/engagements/stats:
+    get:
+      tags:
+      - CPA Engagements
+      summary: GET /api/v1/cpa/engagements/stats
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+  /api/v1/cpa/engagements/{engagementId}/audit-logs:
+    get:
+      tags:
+      - CPA Engagements
+      summary: GET /api/v1/cpa/engagements/{engagementId}/audit-logs
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      parameters:
+      - name: engagementId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/cpa/engagements/{engagementId}/audit-logs/export:
+    get:
+      tags:
+      - CPA Engagements
+      summary: GET /api/v1/cpa/engagements/{engagementId}/audit-logs/export
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      parameters:
+      - name: engagementId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/cpa/engagements/{engagementId}/documents:
+    get:
+      tags:
+      - CPA Engagements
+      summary: GET /api/v1/cpa/engagements/{engagementId}/documents
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      parameters:
+      - name: engagementId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/cpa/engagements/{engagementId}/documents/stats:
+    get:
+      tags:
+      - CPA Engagements
+      summary: GET /api/v1/cpa/engagements/{engagementId}/documents/stats
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      parameters:
+      - name: engagementId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/cpa/engagements/{engagementId}/esign/status:
+    get:
+      tags:
+      - CPA Engagements
+      summary: GET /api/v1/cpa/engagements/{engagementId}/esign/status
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      parameters:
+      - name: engagementId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/cpa/engagements/{engagementId}/esign/{envelopeId}/download:
+    get:
+      tags:
+      - CPA Engagements
+      summary: GET /api/v1/cpa/engagements/{engagementId}/esign/{envelopeId}/download
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      parameters:
+      - name: engagementId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: envelopeId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/cpa/engagements/{engagementId}/missing-documents:
+    get:
+      tags:
+      - CPA Engagements
+      summary: GET /api/v1/cpa/engagements/{engagementId}/missing-documents
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      parameters:
+      - name: engagementId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/cpa/engagements/{engagementId}/profiles:
+    get:
+      tags:
+      - CPA Engagements
+      summary: GET /api/v1/cpa/engagements/{engagementId}/profiles
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      parameters:
+      - name: engagementId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      tags:
+      - CPA Engagements
+      summary: POST /api/v1/cpa/engagements/{engagementId}/profiles
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      parameters:
+      - name: engagementId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/cpa/engagements/{engagementId}/questionnaire:
+    get:
+      tags:
+      - CPA Engagements
+      summary: GET /api/v1/cpa/engagements/{engagementId}/questionnaire
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      parameters:
+      - name: engagementId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/cpa/engagements/{engagementId}/questionnaire/progress:
+    get:
+      tags:
+      - CPA Engagements
+      summary: GET /api/v1/cpa/engagements/{engagementId}/questionnaire/progress
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      parameters:
+      - name: engagementId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/cpa/engagements/{engagementId}/shared-documents:
+    get:
+      tags:
+      - CPA Engagements
+      summary: GET /api/v1/cpa/engagements/{engagementId}/shared-documents
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      parameters:
+      - name: engagementId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/cpa/engagements/{engagementId}/tasks:
+    get:
+      tags:
+      - CPA Engagements
+      summary: GET /api/v1/cpa/engagements/{engagementId}/tasks
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      parameters:
+      - name: engagementId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      tags:
+      - CPA Engagements
+      summary: POST /api/v1/cpa/engagements/{engagementId}/tasks
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskResponse'
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskCreateRequest'
+      parameters:
+      - name: engagementId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/cpa/engagements/{engagementId}/tasks/overdue:
+    get:
+      tags:
+      - CPA Engagements
+      summary: GET /api/v1/cpa/engagements/{engagementId}/tasks/overdue
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      parameters:
+      - name: engagementId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/cpa/engagements/{id}/documents:
+    get:
+      tags:
+      - CPA Engagements
+      summary: GET /api/v1/cpa/engagements/{id}/documents
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/cpa/engagements/{id}/missing-documents:
+    get:
+      tags:
+      - CPA Engagements
+      summary: GET /api/v1/cpa/engagements/{id}/missing-documents
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/cpa/engagements/{id}/shared-documents:
+    get:
+      tags:
+      - CPA Engagements
+      summary: GET /api/v1/cpa/engagements/{id}/shared-documents
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/cpa/notifications/preferences:
+    get:
+      tags:
+      - Notifications
+      summary: GET /api/v1/cpa/notifications/preferences
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+    put:
+      tags:
+      - Notifications
+      summary: PUT /api/v1/cpa/notifications/preferences
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/cpa/reports/{reportId}/download:
+    get:
+      tags:
+      - Analytics
+      summary: GET /api/v1/cpa/reports/{reportId}/download
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      parameters:
+      - name: reportId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/cpa/reports/{reportId}/status:
+    get:
+      tags:
+      - Analytics
+      summary: GET /api/v1/cpa/reports/{reportId}/status
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      parameters:
+      - name: reportId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/cpa/sessions:
+    get:
+      tags:
+      - Misc
+      summary: GET /api/v1/cpa/sessions
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+  /api/v1/documents/{documentId}/extracted-data:
+    get:
+      tags:
+      - Documents
+      summary: GET /api/v1/documents/{documentId}/extracted-data
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      parameters:
+      - name: documentId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/engagements/{engagementId}/messages:
+    get:
+      tags:
+      - Messaging
+      summary: GET /api/v1/engagements/{engagementId}/messages
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      parameters:
+      - name: engagementId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      tags:
+      - Messaging
+      summary: POST /api/v1/engagements/{engagementId}/messages
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MessageSendRequest'
+      parameters:
+      - name: engagementId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/engagements/{engagementId}/messages/unread-count:
+    get:
+      tags:
+      - Messaging
+      summary: GET /api/v1/engagements/{engagementId}/messages/unread-count
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      parameters:
+      - name: engagementId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/engagements/{engagementId}/messages/{messageId}/read:
+    get:
+      tags:
+      - Messaging
+      summary: GET /api/v1/engagements/{engagementId}/messages/{messageId}/read
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      parameters:
+      - name: engagementId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: messageId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/notifications:
+    get:
+      tags:
+      - Notifications
+      summary: GET /api/v1/notifications
+      responses:
+        '200':
+          description: Notifications
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationsListResponse'
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      parameters:
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 25
+  /api/v1/user/documents/filter:
+    get:
+      tags:
+      - Documents
+      summary: GET /api/v1/user/documents/filter
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+  /api/v1/user/documents/recent-documents:
+    get:
+      tags:
+      - Documents
+      summary: GET /api/v1/user/documents/recent-documents
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+  /api/v1/user/documents/shared-by-me:
+    get:
+      tags:
+      - Documents
+      summary: GET /api/v1/user/documents/shared-by-me
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+  /api/v1/user/documents/shared-to-me:
+    get:
+      tags:
+      - Documents
+      summary: GET /api/v1/user/documents/shared-to-me
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+  /api/v1/user/documents/{documentId}/download:
+    get:
+      tags:
+      - Documents
+      summary: GET /api/v1/user/documents/{documentId}/download
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      parameters:
+      - name: documentId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/user/documents/{documentId}/preview:
+    get:
+      tags:
+      - Documents
+      summary: GET /api/v1/user/documents/{documentId}/preview
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      parameters:
+      - name: documentId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/v1/typeaheadapi/autocomplete:
+    get:
+      tags:
+      - Misc
+      summary: GET /api/v1/v1/typeaheadapi/autocomplete
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+  /api/v1/auth/authenticate:
+    post:
+      tags:
+      - Auth
+      summary: POST /api/v1/auth/authenticate
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/auth/client/magic-link/generate:
+    post:
+      tags:
+      - Auth
+      summary: POST /api/v1/auth/client/magic-link/generate
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/auth/client/magic-link/otp/send:
+    post:
+      tags:
+      - Auth
+      summary: POST /api/v1/auth/client/magic-link/otp/send
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/auth/client/magic-link/otp/verify:
+    post:
+      tags:
+      - Auth
+      summary: POST /api/v1/auth/client/magic-link/otp/verify
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/auth/client/magic-link/revoke:
+    post:
+      tags:
+      - Auth
+      summary: POST /api/v1/auth/client/magic-link/revoke
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/auth/cpa/2fa/enable:
+    post:
+      tags:
+      - Auth
+      summary: POST /api/v1/auth/cpa/2fa/enable
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/auth/cpa/2fa/verify:
+    post:
+      tags:
+      - Auth
+      summary: POST /api/v1/auth/cpa/2fa/verify
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/auth/cpa/password/reset/confirm:
+    post:
+      tags:
+      - Auth
+      summary: POST /api/v1/auth/cpa/password/reset/confirm
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/auth/cpa/password/reset/request:
+    post:
+      tags:
+      - Auth
+      summary: POST /api/v1/auth/cpa/password/reset/request
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/auth/cpa/register:
+    post:
+      tags:
+      - Auth
+      summary: POST /api/v1/auth/cpa/register
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/auth/login:
+    post:
+      tags:
+      - Auth
+      summary: POST /api/v1/auth/login
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/auth/logout:
+    post:
+      tags:
+      - Auth
+      summary: POST /api/v1/auth/logout
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/auth/step-up/initiate:
+    post:
+      tags:
+      - Auth
+      summary: POST /api/v1/auth/step-up/initiate
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/auth/step-up/verify:
+    post:
+      tags:
+      - Auth
+      summary: POST /api/v1/auth/step-up/verify
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/client/engagements/{engagementId}/questionnaire/submit:
+    post:
+      tags:
+      - Client Engagements
+      summary: POST /api/v1/client/engagements/{engagementId}/questionnaire/submit
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      parameters:
+      - name: engagementId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/client/engagements/{engagementId}/shared-documents/{shareId}/view:
+    post:
+      tags:
+      - Client Engagements
+      summary: POST /api/v1/client/engagements/{engagementId}/shared-documents/{shareId}/view
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      parameters:
+      - name: engagementId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: shareId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/client/engagements/{engagementId}/tasks/{taskId}/complete:
+    post:
+      tags:
+      - Client Engagements
+      summary: POST /api/v1/client/engagements/{engagementId}/tasks/{taskId}/complete
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      parameters:
+      - name: engagementId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/client/engagements/{engagementId}/tasks/{taskId}/start:
+    post:
+      tags:
+      - Client Engagements
+      summary: POST /api/v1/client/engagements/{engagementId}/tasks/{taskId}/start
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      parameters:
+      - name: engagementId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/client/engagements/{id}/tasks/{id}/complete:
+    post:
+      tags:
+      - Client Engagements
+      summary: POST /api/v1/client/engagements/{id}/tasks/{id}/complete
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/cpa/engagements/{engagementId}/esign/prepare:
+    post:
+      tags:
+      - CPA Engagements
+      summary: POST /api/v1/cpa/engagements/{engagementId}/esign/prepare
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      parameters:
+      - name: engagementId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/cpa/engagements/{engagementId}/esign/{envelopeId}/void:
+    post:
+      tags:
+      - CPA Engagements
+      summary: POST /api/v1/cpa/engagements/{engagementId}/esign/{envelopeId}/void
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      parameters:
+      - name: engagementId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: envelopeId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/cpa/engagements/{engagementId}/missing-documents/ignore:
+    post:
+      tags:
+      - CPA Engagements
+      summary: POST /api/v1/cpa/engagements/{engagementId}/missing-documents/ignore
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      parameters:
+      - name: engagementId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/cpa/engagements/{engagementId}/questionnaire/custom-questions:
+    post:
+      tags:
+      - CPA Engagements
+      summary: POST /api/v1/cpa/engagements/{engagementId}/questionnaire/custom-questions
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      parameters:
+      - name: engagementId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/cpa/engagements/{engagementId}/questionnaire/remind:
+    post:
+      tags:
+      - CPA Engagements
+      summary: POST /api/v1/cpa/engagements/{engagementId}/questionnaire/remind
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      parameters:
+      - name: engagementId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/cpa/engagements/{engagementId}/shared-documents/{shareId}/unshare:
+    post:
+      tags:
+      - CPA Engagements
+      summary: POST /api/v1/cpa/engagements/{engagementId}/shared-documents/{shareId}/unshare
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      parameters:
+      - name: engagementId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: shareId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/cpa/engagements/{engagementId}/tasks/{taskId}/cancel:
+    post:
+      tags:
+      - CPA Engagements
+      summary: POST /api/v1/cpa/engagements/{engagementId}/tasks/{taskId}/cancel
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      parameters:
+      - name: engagementId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/cpa/engagements/{engagementId}/tasks/{taskId}/remind:
+    post:
+      tags:
+      - CPA Engagements
+      summary: POST /api/v1/cpa/engagements/{engagementId}/tasks/{taskId}/remind
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      parameters:
+      - name: engagementId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/cpa/engagements/{engagementId}/tasks/{taskId}/verify:
+    post:
+      tags:
+      - CPA Engagements
+      summary: POST /api/v1/cpa/engagements/{engagementId}/tasks/{taskId}/verify
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      parameters:
+      - name: engagementId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/cpa/esign/webhook:
+    post:
+      tags:
+      - Misc
+      summary: POST /api/v1/cpa/esign/webhook
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/cpa/reports/engagement-summary:
+    post:
+      tags:
+      - Analytics
+      summary: POST /api/v1/cpa/reports/engagement-summary
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/cpa/reports/tax-season-summary:
+    post:
+      tags:
+      - Analytics
+      summary: POST /api/v1/cpa/reports/tax-season-summary
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/cpa/sessions/revoke-all:
+    post:
+      tags:
+      - Misc
+      summary: POST /api/v1/cpa/sessions/revoke-all
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/documents/validate:
+    post:
+      tags:
+      - Documents
+      summary: POST /api/v1/documents/validate
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/documents/{documentId}/process:
+    post:
+      tags:
+      - Documents
+      summary: POST /api/v1/documents/{documentId}/process
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      parameters:
+      - name: documentId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/engagements/{id}/messages:
+    post:
+      tags:
+      - Messaging
+      summary: POST /api/v1/engagements/{id}/messages
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/notifications/read-all:
+    post:
+      tags:
+      - Notifications
+      summary: POST /api/v1/notifications/read-all
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/notifications/{notificationId}/read:
+    post:
+      tags:
+      - Notifications
+      summary: POST /api/v1/notifications/{notificationId}/read
+      responses:
+        '200':
+          description: Marked read
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarkNotificationReadResponse'
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      parameters:
+      - name: notificationId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/user/documents/{documentId}/restore:
+    post:
+      tags:
+      - Documents
+      summary: POST /api/v1/user/documents/{documentId}/restore
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      parameters:
+      - name: documentId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/user/documents/{documentId}/share:
+    post:
+      tags:
+      - Documents
+      summary: POST /api/v1/user/documents/{documentId}/share
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      parameters:
+      - name: documentId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/user/documents/{id}/share:
+    post:
+      tags:
+      - Documents
+      summary: POST /api/v1/user/documents/{id}/share
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/v1/typeaheadapi/generative-search:
+    post:
+      tags:
+      - Misc
+      summary: POST /api/v1/v1/typeaheadapi/generative-search
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/client/engagements/{engagementId}/questionnaire/sections/{sectionId}:
+    put:
+      tags:
+      - Client Engagements
+      summary: PUT /api/v1/client/engagements/{engagementId}/questionnaire/sections/{sectionId}
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      parameters:
+      - name: engagementId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: sectionId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/client/engagements/{id}/questionnaire:
+    put:
+      tags:
+      - Client Engagements
+      summary: PUT /api/v1/client/engagements/{id}/questionnaire
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/cpa/engagements/{id}/questionnaire:
+    put:
+      tags:
+      - CPA Engagements
+      summary: PUT /api/v1/cpa/engagements/{id}/questionnaire
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/user/documents/upload:
+    put:
+      tags:
+      - Documents
+      summary: PUT /api/v1/user/documents/upload
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/user/documents/upload/batch:
+    put:
+      tags:
+      - Documents
+      summary: PUT /api/v1/user/documents/upload/batch
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+  /api/v1/user/documents/{documentId}/category:
+    put:
+      tags:
+      - Documents
+      summary: PUT /api/v1/user/documents/{documentId}/category
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      parameters:
+      - name: documentId
+        in: path
+        required: true
+        schema:
+          type: string
+  /api/v1/user/documents/{documentId}/profile:
+    put:
+      tags:
+      - Documents
+      summary: PUT /api/v1/user/documents/{documentId}/profile
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      parameters:
+      - name: documentId
+        in: path
+        required: true
+        schema:
+          type: string
+  /ws/connect:
+    get:
+      tags:
+      - WebSocket
+      summary: WebSocket connect endpoint (real-time events)
+      description: 'Upgrade to WebSocket. Authenticate via Authorization: Bearer <JWT> header (preferred) or token query param
+        if required.
+
+
+        After connect, send JSON messages:
+
+        1) Subscribe: {"type":"subscribe","channels":["engagement:<id>","notifications:user:<id>"]}
+
+        2) Unsubscribe: {"type":"unsubscribe","channels":[...]}
+
+        Server emits event envelopes with {type, eventId, occurredAt, ...payload}.
+
+        Delivery is at-least-once; clients must de-duplicate by eventId and re-fetch state on reconnect.'
+      responses:
+        '101':
+          description: Switching Protocols
+  /api/v1/user/documents/upload/init:
+    post:
+      tags:
+      - Documents
+      summary: Initialize document upload (returns signed PUT URL)
+      responses:
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+        '200':
+          description: Upload initialized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentUploadInitResponse'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DocumentUploadInitRequest'
+  /api/v1/user/documents/{documentId}/complete:
+    post:
+      tags:
+      - Documents
+      summary: Complete document upload (kicks off OCR)
+      responses:
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+        '200':
+          description: Upload completed; processing started
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentUploadCompleteResponse'
+      parameters:
+      - name: documentId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Uuid'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DocumentUploadCompleteRequest'
+  /api/v1/documents/{documentId}/processing-status:
+    get:
+      tags:
+      - Documents
+      summary: Get document processing (OCR/AI) status
+      responses:
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+        '200':
+          description: Processing status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentProcessingStatusResponse'
+      parameters:
+      - name: documentId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Uuid'
+  /api/v1/cpa/documents/{documentId}/ocr:
+    get:
+      tags:
+      - Documents
+      summary: Get OCR + extracted fields for a document (CPA only)
+      responses:
+        '400':
+          description: Bad Request
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '500':
+          description: Server Error
+        '200':
+          description: OCR result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OcrResultResponse'
+      parameters:
+      - name: documentId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Uuid'

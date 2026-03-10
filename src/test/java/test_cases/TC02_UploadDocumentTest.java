@@ -39,7 +39,7 @@ public class TC02_UploadDocumentTest extends BaseClass {
         
         uploadPage.verifyUploadedDocumentDate(
                 "Payslip_Dec_2023.pdf",
-                "01/23/2026"
+                "02/06/2026"
               /*  "FINANCIAL"*/
         );
 

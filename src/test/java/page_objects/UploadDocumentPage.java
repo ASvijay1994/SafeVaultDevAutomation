@@ -87,19 +87,34 @@ public class UploadDocumentPage extends BasePage {
         );
 
         // 3️⃣ Wait until Date is populated (AI/rendering done)
+     // 3️⃣ Wait until Date is populated (AI/rendering done)
+        By dateLocator = By.xpath(".//p[@title]");
         wait.until(driver ->
-                documentRow.findElements(By.xpath(".//p[@title]")).size() >= 2
+                documentRow.findElements(dateLocator).size() >= 2 &&
+                !documentRow.findElements(dateLocator).get(1).getText().trim().isEmpty()
         );
+
 
         // 4️⃣ Fetch Date
         // Order in SafeVault row:
         // index 0 → Type
         // index 1 → Date
+        /*
         String actualDate = documentRow
                 .findElements(By.xpath(".//p[@title]"))
                 .get(1)
                 .getText()
                 .trim();
+*/
+        String actualDate = documentRow
+                .findElements(By.xpath(".//p[@title]"))
+                .stream()
+                .map(WebElement::getText)
+                .filter(text -> text.matches("\\d{2}/\\d{2}/\\d{4}"))
+                .findFirst()
+                .orElseThrow(() ->
+                        new AssertionError("Date not found for file: " + fileName)
+                );
 
         // 5️⃣ Assertion
         Assert.assertEquals(
